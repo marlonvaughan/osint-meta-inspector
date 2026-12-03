@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSINT Meta Inspector</title>
+  <link rel="stylesheet" href="panel.css" />
+  <style>
+    body {
+      width: 360px;
+      min-height: 260px;
+      padding: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="brand-row">
+    <div class="brand">
+      <img src="../../icons/icon32.png" alt="Logo" />
+      <span>OSINT Meta Inspector</span>
+    </div>
+    <button id="btn-sidepanel" class="btn btn-primary btn-sm">Painel Lateral</button>
+  </div>
+
+  <div class="card" style="margin-bottom:10px;">
+    <div class="card-title">Como usar</div>
+    <div class="muted" style="font-size:12px;">
+      Clique com o <strong>botão direito</strong> em qualquer imagem, PDF, link de documento ou página e escolha <strong>"OSINT: Extrair metadados..."</strong>.
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:10px;">
+    <div class="card-title">Análise Rápida</div>
+    <form id="popup-url-form" class="url-bar" style="margin-bottom:8px;">
+      <input id="popup-url-input" type="url" placeholder="Cole URL de imagem/PDF/DOCX..." />
+      <button type="submit" class="btn btn-primary btn-sm">Ir</button>
+    </form>
+    <div style="display:flex; gap:6px;">
+      <button id="btn-scan-tab" class="btn btn-sm" style="flex:1;">Analisar Aba Atual</button>
+      <button id="btn-local-file" class="btn btn-sm" style="flex:1;">Arquivo Local</button>
+    </div>
+    <input id="popup-file-input" type="file" class="hidden" />
+  </div>
+
+  <div id="last-scan-card" class="card hidden">
+    <div class="card-title">Última Extração</div>
+    <div id="last-scan-summary" style="font-size:12px;"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

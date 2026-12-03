@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSINT Meta Inspector</title>
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand-row">
+      <div class="brand">
+        <img src="../../icons/icon32.png" alt="Logo" />
+        <span>OSINT Meta Inspector</span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-pick-file" class="btn btn-sm" title="Analisar arquivo local">Arquivo Local</button>
+        <button id="btn-open-tab" class="btn btn-sm" title="Abrir inspetor em aba inteira">Expandir</button>
+      </div>
+    </div>
+    <form id="url-form" class="url-bar">
+      <input id="url-input" type="url" placeholder="Cole uma URL (imagem, PDF, DOCX, MP4...)" />
+      <button type="submit" class="btn btn-primary btn-sm">Extrair</button>
+    </form>
+    <input id="file-input" type="file" class="hidden" />
+  </header>
+
+  <main class="main-content">
+    <div id="drop-zone" class="drop-zone">
+      Arraste um arquivo aqui (JPG, PNG, TIFF, WebP, SVG, PDF, DOCX, XLSX, PPTX, MP3, MP4) ou clique com o <strong>botão direito</strong> em qualquer imagem, link ou página na web.
+    </div>
+
+    <section id="view-loading" class="card hidden" style="text-align:center; padding: 24px;">
+      <div class="spinner"></div>
+      <div style="font-weight: 600;">Extraindo metadados...</div>
+      <div id="loading-url" class="muted" style="font-size:11px; margin-top:4px; word-break:break-all;"></div>
+    </section>
+
+    <section id="view-error" class="card hidden">
+      <div class="alert-item level-high">
+        <div class="alert-title">Erro ao extrair metadados</div>
+        <div id="error-message" class="alert-detail"></div>
+      </div>
+    </section>
+
+    <section id="view-discovery" class="hidden" style="display:flex; flex-direction:column; gap:10px;"></section>
+
+    <section id="view-results" class="hidden" style="display:flex; flex-direction:column; gap:10px;"></section>
+
+    <section id="view-history" class="card hidden">
+      <div class="card-title">
+        <span>Histórico da Sessão</span>
+        <button id="btn-clear-history" class="btn btn-sm">Limpar</button>
+      </div>
+      <div id="history-list"></div>
+    </section>
+  </main>
+
+  <script type="module" src="panel.js"></script>
+</body>
+</html>
