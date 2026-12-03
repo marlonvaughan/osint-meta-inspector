@@ -29,7 +29,10 @@ const SECTION_LABELS = {
   appProps: 'Propriedades da Aplicação (App)',
   customProps: 'Propriedades Personalizadas',
   textChunks: 'Chunks de Texto PNG',
-  tags: 'Tags de Mídia (ID3 / QuickTime)',
+  tags: 'Tags / Parâmetros (ID3 / QuickTime / Stream)',
+  hlsProbeSummary: 'Sondagem da Variante HLS',
+  hlsInitSummary: 'Metadados do Segmento Inicial (init.mp4)',
+  hlsInitTags: 'Átomos do Segmento Inicial (init.mp4)',
   svgInfo: 'Metadados SVG',
   comments: 'Comentários Embutidos',
   commentAuthors: 'Autores de Comentários',
@@ -353,6 +356,37 @@ function renderResults(result) {
     );
   }
 
+  // 4b. Stream Variants / Segments (HLS / DASH)
+  if (Array.isArray(m.streamUrls) && m.streamUrls.length > 0) {
+    const streamCard = el('div', { className: 'card' }, [
+      el('div', { className: 'card-title', textContent: `Variantes, Faixas & Segmentos (${m.streamUrls.length})` }),
+      el(
+        'div',
+        { className: 'asset-list' },
+        m.streamUrls.map((item) =>
+          el('div', { className: 'asset-row' }, [
+            el('div', { className: 'asset-info' }, [
+              el('div', { className: 'asset-label', textContent: `[${item.kind}] ${item.label || item.url}` }),
+              el('div', { className: 'asset-url', textContent: item.url }),
+            ]),
+            el('button', {
+              className: 'btn btn-primary btn-sm',
+              textContent: 'Extrair',
+              onClick: () => {
+                chrome.runtime.sendMessage({
+                  type: 'SCAN_URL',
+                  url: item.url,
+                  sourceContext: 'stream',
+                });
+              },
+            }),
+          ])
+        )
+      ),
+    ]);
+    viewResults.appendChild(streamCard);
+  }
+
   // 5. Export & Filter Toolbar
   const filterInput = el('input', {
     type: 'search',
@@ -416,6 +450,9 @@ function renderMetadataSections(container, m, filterText) {
     ['customProps', m.customProps, true],
     ['textChunks', m.textChunks, true],
     ['tags', m.tags, true],
+    ['hlsProbeSummary', m.hlsProbe?.summary, true],
+    ['hlsInitSummary', m.hlsProbe?.initSegment?.summary, true],
+    ['hlsInitTags', m.hlsProbe?.initSegment?.tags, true],
     ['svgInfo', m.svgInfo, true],
     ['comments', m.comments, true],
     ['commentAuthors', m.commentAuthors, true],

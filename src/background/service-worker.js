@@ -124,7 +124,13 @@ async function fetchTargetBytes(url, tabId = null) {
   // blob: URLs can only be fetched inside the owning page origin
   if (url.startsWith('blob:')) {
     if (!tabId) throw new Error('URLs blob: exigem uma aba ativa para leitura.');
-    return fetchViaPageContext(tabId, url);
+    try {
+      return await fetchViaPageContext(tabId, url);
+    } catch {
+      throw new Error(
+        'Esta URL blob: pertence a um buffer de streaming (MediaSource) e não pode ser baixada como arquivo único. Use a URL .m3u8/.mpd/.mp4 da rede ou inspecione a página.'
+      );
+    }
   }
 
   try {
@@ -165,7 +171,7 @@ async function collectPageMediaAndDocs(tabId) {
         if (key && content) metaTags[key] = content.slice(0, 500);
       });
 
-      const docExtRegex = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|odp|jpe?g|png|tiff?|webp|gif|svg|mp3|mp4|mov|m4a|zip)(\?|#|$)/i;
+      const docExtRegex = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|odp|jpe?g|png|tiff?|webp|gif|svg|mp3|mp4|mov|m4a|m4s|m3u8|mpd|ts|zip)(\?|#|$)/i;
       const seen = new Set();
       const assets = [];
 
@@ -207,6 +213,104 @@ async function collectPageMediaAndDocs(tabId) {
   });
 
   return results?.[0]?.result || null;
+}
+
+async function probeHlsStream(result, tabId) {
+  const m = result.metadata;
+  if (!m) return;
+
+  try {
+    let mediaPlaylistMeta = null;
+    let probedVariantUrl = null;
+
+    if (Array.isArray(m.variants) && m.variants.length > 0) {
+      // Pick highest-bandwidth variant to inspect duration, segments, and init.mp4
+      const sorted = [...m.variants].sort(
+        (a, b) => (b.bandwidthBps || 0) - (a.bandwidthBps || 0)
+      );
+      const best = sorted[0];
+      if (best?.url) {
+        probedVariantUrl = best.url;
+        const { bytes, mimeType } = await fetchTargetBytes(best.url, tabId);
+        const sub = await extractAllMetadata(bytes, {
+          url: best.url,
+          filename: guessFilename(best.url),
+          mimeType,
+          sourceContext: 'hls-probe',
+        });
+        mediaPlaylistMeta = sub.metadata;
+      }
+    } else {
+      mediaPlaylistMeta = m;
+    }
+
+    if (!mediaPlaylistMeta) return;
+
+    const hlsProbe = {
+      probedVariantUrl,
+      summary: {
+        playlistKind: mediaPlaylistMeta.summary?.playlistKind,
+        segmentCount: mediaPlaylistMeta.summary?.segmentCount,
+        totalDurationFormatted: mediaPlaylistMeta.summary?.totalDurationFormatted,
+        targetDurationSec: mediaPlaylistMeta.summary?.targetDurationSec,
+        programDateTimeStart: mediaPlaylistMeta.tags?.programDateTimeStart,
+        programDateTimeEnd: mediaPlaylistMeta.tags?.programDateTimeEnd,
+      },
+      initSegment: null,
+    };
+
+    // Merge discovered segment URLs into streamUrls if master didn't have them
+    if (probedVariantUrl && Array.isArray(mediaPlaylistMeta.streamUrls)) {
+      for (const item of mediaPlaylistMeta.streamUrls.slice(0, 12)) {
+        if (!m.streamUrls.some((existing) => existing.url === item.url)) {
+          m.streamUrls.push(item);
+        }
+      }
+    }
+
+    const initUrl = mediaPlaylistMeta.initSegments?.[0];
+    if (initUrl) {
+      try {
+        const { bytes: initBytes, mimeType: initMime } = await fetchTargetBytes(initUrl, tabId);
+        const initParsed = await extractAllMetadata(initBytes, {
+          url: initUrl,
+          filename: guessFilename(initUrl),
+          mimeType: initMime,
+          sourceContext: 'hls-init-probe',
+        });
+        hlsProbe.initSegment = {
+          url: initUrl,
+          format: initParsed.file?.detectedFormat,
+          sizeFormatted: initParsed.file?.sizeFormatted,
+          sha256: initParsed.file?.sha256,
+          summary: initParsed.metadata?.summary || {},
+          tags: initParsed.metadata?.tags || {},
+        };
+
+        if (initParsed.metadata?.summary?.creationTime) {
+          result.osint.timestamps.push({
+            label: 'Criação (Init fMP4)',
+            value: initParsed.metadata.summary.creationTime,
+          });
+        }
+        if (initParsed.metadata?.summary?.modificationTime) {
+          result.osint.timestamps.push({
+            label: 'Modificação (Init fMP4)',
+            value: initParsed.metadata.summary.modificationTime,
+          });
+        }
+        if (initParsed.osint?.geolocation && !result.osint.geolocation) {
+          result.osint.geolocation = initParsed.osint.geolocation;
+        }
+      } catch {
+        // ignore init probe failure
+      }
+    }
+
+    m.hlsProbe = hlsProbe;
+  } catch {
+    // Non-fatal: master/media playlist metadata is still preserved
+  }
 }
 
 async function saveState(currentScan, pushToHistory = false) {
@@ -260,6 +364,12 @@ async function runUrlScan(targetUrl, sourceContext, tabId = null) {
       mimeType,
       sourceContext,
     });
+
+    // Automatic deep probe for HLS (.m3u8) playlists: inspect top variant and/or init.mp4 segment
+    if (result.file.detectedFormat === 'M3U8') {
+      await probeHlsStream(result, tabId);
+    }
+
     await saveState(result, true);
   } catch (err) {
     // Special fallback for page context when fetch fails on protected HTML tab

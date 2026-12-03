@@ -11,7 +11,7 @@ Extensão de **OSINT (Open Source Intelligence)** para extração local de metad
 - **Formatos Suportados (100% local, sem envio a servidores externos)**:
   - **Imagens**: JPEG (EXIF/TIFF IFD0/ExifIFD/GPS/Interop/Thumbnail, XMP, IPTC-IIM, COM), PNG (`IHDR`, `tEXt`, `zTXt`, `iTXt`/XMP, `eXIf`, `tIME`, `pHYs`, parâmetros de IA generativa), TIFF, WebP (`EXIF`, `XMP`), GIF (comentários e XMP), SVG (`<metadata>`, títulos, descrições, comentários).
   - **Documentos**: PDF (versão, dicionário `/Info`, datas, XMP comprimido ou plano, detecção de `/Encrypt`, `/JavaScript`, `/OpenAction`, `/EmbeddedFiles`, `/URI`s), Office OOXML (`DOCX`, `XLSX`, `PPTX` — `core.xml`, `app.xml`, `custom.xml`, autores de comentários, contagem de mídias embutidas) e OpenDocument (`ODT`, `ODS`, `ODP`).
-  - **Mídia**: MP3 (ID3v2) e MP4/MOV/M4A (átomos QuickTime, datas `mvhd`, coordenadas GPS ISO-6709 `©xyz`).
+  - **Mídia & Streams**: MP3 (ID3v2), MP4/MOV/M4A/fMP4 (átomos QuickTime, datas `mvhd`, coordenadas GPS ISO-6709 `©xyz`), HLS (`.m3u8` master/media playlists com sondagem automática de variante e `init.mp4`), MPEG-DASH (`.mpd`) e MPEG-TS (`.ts`/`.m2ts`).
 - **Inteligência OSINT & Forense**:
   - Conversão automática de GPS para decimal com links diretos para **Google Maps** e **OpenStreetMap**.
   - Destaque de identidades, autores, empresas, modelos de câmera/lente, números de série, softwares e linha do tempo.

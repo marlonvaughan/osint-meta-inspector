@@ -6,6 +6,7 @@ import { parseGif, parseSvg, parseWebp } from './webp-gif-svg.js';
 import { parsePdf } from './pdf.js';
 import { parseOfficeOrZip } from './office.js';
 import { parseMp3Id3, parseMp4Mov } from './media.js';
+import { parseDashMpd, parseHlsM3u8, parseMpegTs } from './stream.js';
 
 export function getExtensionFromName(name = '') {
   const clean = String(name).split('?')[0].split('#')[0];
@@ -65,17 +66,35 @@ export function detectFileType(bytes, filename = '', mimeType = '') {
   // MP3 ID3
   if (readAscii(bytes, 0, 3) === 'ID3') return 'mp3';
 
-  // MP4 / MOV / M4A (ftyp at offset 4)
-  if (bytes.length >= 12 && readAscii(bytes, 4, 4) === 'ftyp') return 'mp4';
+  // MP4 / MOV / M4A / fMP4 (.m4s)
+  if (bytes.length >= 12) {
+    const box4 = readAscii(bytes, 4, 4);
+    if (box4 === 'ftyp' || box4 === 'styp' || box4 === 'sidx' || box4 === 'moof') {
+      return 'mp4';
+    }
+  }
 
-  // SVG XML
-  const headUtf8 = readUtf8(bytes, 0, Math.min(bytes.length, 1024)).toLowerCase();
+  // MPEG-TS / M2TS (0x47 sync byte every 188 or 192 bytes)
   if (
-    headUtf8.includes('<svg') ||
+    (bytes.length >= 188 * 3 && bytes[0] === 0x47 && bytes[188] === 0x47 && bytes[376] === 0x47) ||
+    (bytes.length >= 192 * 3 && bytes[4] === 0x47 && bytes[196] === 0x47 && bytes[388] === 0x47)
+  ) {
+    return 'ts';
+  }
+
+  // Text-based manifests (HLS .m3u8, DASH .mpd, SVG)
+  const headUtf8 = readUtf8(bytes, 0, Math.min(bytes.length, 2048)).replace(/^\uFEFF/, '');
+  const headTrim = headUtf8.trimStart();
+  if (headTrim.startsWith('#EXTM3U')) return 'm3u8';
+  if (/<MPD\b/i.test(headUtf8)) return 'mpd';
+
+  const headLower = headUtf8.toLowerCase();
+  if (
+    headLower.includes('<svg') ||
     mimeType.toLowerCase().includes('svg') ||
     getExtensionFromName(filename) === 'svg'
   ) {
-    if (headUtf8.includes('<svg')) return 'svg';
+    if (headLower.includes('<svg')) return 'svg';
   }
 
   return 'unknown';
@@ -187,6 +206,9 @@ function buildOsintSignals(parsed, fileMeta) {
     ['Criação (XMP)', parsed.xmp?.['xmp:CreateDate']],
     ['Modificação (XMP)', parsed.xmp?.['xmp:ModifyDate']],
     ['Criação (Mídia)', parsed.summary?.creationTime || parsed.tags?.CreationDate],
+    ['Program Date-Time (HLS Início)', parsed.tags?.programDateTimeStart],
+    ['Program Date-Time (HLS Fim)', parsed.tags?.programDateTimeEnd],
+    ['Publicação (DASH)', parsed.summary?.publishTime],
     ['PNG tIME', parsed.summary?.pngModificationTime],
   ];
   for (const [label, val] of timeFields) {
@@ -280,6 +302,22 @@ function buildOsintSignals(parsed, fileMeta) {
     });
   }
 
+  if (parsed.tags?.programDateTimeStart) {
+    alerts.push({
+      level: 'medium',
+      title: 'Timestamp de transmissão/gravação (#EXT-X-PROGRAM-DATE-TIME)',
+      detail: `${parsed.tags.programDateTimeStart}${parsed.tags.programDateTimeEnd ? ` até ${parsed.tags.programDateTimeEnd}` : ''}`,
+    });
+  }
+
+  if (parsed.summary?.encrypted || parsed.summary?.drmProtected) {
+    alerts.push({
+      level: 'info',
+      title: 'Stream protegido por criptografia/DRM',
+      detail: parsed.summary.encryptionMethod || parsed.tags?.contentProtection || 'DRM detectado',
+    });
+  }
+
   return {
     geolocation,
     identities: [...identities],
@@ -313,7 +351,10 @@ export async function extractAllMetadata(buffer, context = {}) {
       pdf: ['pdf'],
       zip: ['zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'jar', 'apk'],
       mp3: ['mp3'],
-      mp4: ['mp4', 'm4a', 'mov', '3gp'],
+      mp4: ['mp4', 'm4a', 'mov', '3gp', 'm4s', 'm4v'],
+      ts: ['ts', 'm2ts', 'mts'],
+      m3u8: ['m3u8', 'm3u'],
+      mpd: ['mpd'],
     };
     if (compat[magicType] && !compat[magicType].includes(ext)) {
       extensionMismatch = `Extensão ".${ext}" não corresponde ao magic byte real "${magicType.toUpperCase()}"`;
@@ -365,6 +406,15 @@ export async function extractAllMetadata(buffer, context = {}) {
       break;
     case 'mp4':
       parsed = parseMp4Mov(bytes);
+      break;
+    case 'ts':
+      parsed = parseMpegTs(bytes);
+      break;
+    case 'm3u8':
+      parsed = parseHlsM3u8(bytes, context.url || '');
+      break;
+    case 'mpd':
+      parsed = parseDashMpd(bytes, context.url || '');
       break;
     default:
       parsed = {
