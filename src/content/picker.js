@@ -27,6 +27,40 @@
   document.documentElement.style.cursor = 'crosshair';
 
   let current = null; // { el, url, kind }
+  let streamUrlCache; // undefined = não buscado, null = não achou
+
+  // Vídeo em streaming (blob:) não é arquivo, mas a URL real do MP4/HLS
+  // costuma estar nos dados da página (Instagram: "video_versions") ou já
+  // passou pela rede (PerformanceResourceTiming).
+  function findStreamUrl() {
+    if (streamUrlCache !== undefined) return streamUrlCache;
+    streamUrlCache = null;
+    try {
+      const fromNetwork = performance
+        .getEntriesByType('resource')
+        .map((e) => e.name)
+        .filter((u) => /\.(mp4|m3u8|mpd)(\?|#|$)/i.test(u));
+      if (fromNetwork.length) {
+        streamUrlCache = fromNetwork[fromNetwork.length - 1];
+        return streamUrlCache;
+      }
+    } catch { /* segue para os scripts */ }
+    try {
+      for (const s of document.querySelectorAll('script')) {
+        const text = s.textContent || '';
+        if (!text.includes('video_versions') && !text.includes('.mp4')) continue;
+        const matches = text.match(/https?:\\?\/\\?\/[^"'\s]+?\.mp4[^"'\s]*/g);
+        if (matches?.length) {
+          streamUrlCache = matches[0]
+            .replace(/\\\//g, '/')
+            .replace(/\\u0026/g, '&')
+            .replace(/&amp;/g, '&');
+          return streamUrlCache;
+        }
+      }
+    } catch { /* sem URL de stream */ }
+    return streamUrlCache;
+  }
 
   function mediaUrl(el) {
     if (!el || el === overlay || el === tip) return null;
@@ -46,8 +80,18 @@
       return { el, url, kind: 'Imagem' };
     }
     if (tag === 'VIDEO' || tag === 'AUDIO') {
-      const url = el.currentSrc || el.src || el.poster;
-      return url ? { el, url, kind: tag === 'VIDEO' ? 'Vídeo' : 'Áudio' } : null;
+      let url = el.currentSrc || el.src;
+      // Instagram/Facebook/YouTube tocam via MediaSource (blob:), que não é
+      // arquivo baixável. Nesse caso usa o poster/capa, que é imagem real.
+      if (!url || url.startsWith('blob:')) {
+        const stream = findStreamUrl();
+        if (stream) return { el, url: stream, kind: 'Vídeo (URL real do stream)' };
+        url = el.poster || el.closest('article, div')?.querySelector('img')?.src || '';
+        return url && !url.startsWith('blob:')
+          ? { el, url, kind: 'Capa do vídeo (streaming protegido)' }
+          : null;
+      }
+      return { el, url, kind: tag === 'VIDEO' ? 'Vídeo' : 'Áudio' };
     }
     if (tag === 'SOURCE' && el.parentElement) return mediaUrl(el.parentElement);
     // Imagem de fundo CSS (comum em cards/banners)

@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "OSINT Meta Inspector",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Extrator de metadados OSINT (EXIF, XMP, IPTC, GPS, PDF, Office, Mídia) acionado pelo menu de contexto do botão direito.",
   "permissions": [
     "contextMenus",
     "sidePanel",
     "storage",
     "activeTab",
-    "scripting"
+    "scripting",
+    "downloads"
   ],
   "host_permissions": [
     "<all_urls>"

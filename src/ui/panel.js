@@ -231,6 +231,26 @@ function renderResults(result) {
       style: 'font-size:11px; word-break:break-all;',
       textContent: `${f.sizeFormatted || ''} • ${f.url || 'Arquivo local'}`,
     }),
+    f.url && /^https?:/.test(f.url)
+      ? el('div', { style: 'margin-top:8px; display:flex; gap:6px;' }, [
+          el('button', {
+            className: 'btn btn-primary btn-sm',
+            textContent: 'Baixar arquivo',
+            onClick: () => {
+              if (chrome.downloads?.download) {
+                chrome.downloads.download({ url: f.url, filename: f.filename || undefined });
+              } else {
+                window.open(f.url, '_blank');
+              }
+            },
+          }),
+          el('button', {
+            className: 'btn btn-sm',
+            textContent: 'Copiar URL',
+            onClick: (e) => copyText(f.url, e.currentTarget),
+          }),
+        ])
+      : null,
     f.sha256
       ? el('div', { className: 'hash-row' }, [
           el('span', { textContent: 'SHA256' }),
