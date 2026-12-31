@@ -628,6 +628,15 @@ urlForm.addEventListener('submit', (e) => {
   chrome.runtime.sendMessage({ type: 'SCAN_URL', url: target, sourceContext: 'manual' });
 });
 
+document.getElementById('btn-pick-image').addEventListener('click', async () => {
+  const res = await chrome.runtime.sendMessage({ type: 'START_PICKER' }).catch(() => null);
+  if (res && !res.ok) {
+    errorMessage.textContent = res.error || 'Não foi possível ativar o seletor nesta página.';
+    hideAllViews();
+    viewError.classList.remove('hidden');
+  }
+});
+
 document.getElementById('btn-pick-file').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
   if (fileInput.files?.[0]) handleLocalFile(fileInput.files[0]);

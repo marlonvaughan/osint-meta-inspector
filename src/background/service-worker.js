@@ -451,6 +451,34 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
+  if (msg?.type === 'START_PICKER') {
+    (async () => {
+      try {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (!tab?.id || !/^https?:/.test(tab.url || '')) {
+          throw new Error('Abra uma página web (http/https) para selecionar uma imagem.');
+        }
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ['src/content/picker.js'],
+        });
+        sendResponse({ ok: true });
+      } catch (err) {
+        sendResponse({ ok: false, error: err?.message || String(err) });
+      }
+    })();
+    return true;
+  }
+
+  if (msg?.type === 'PICKER_SELECTED' && msg.url) {
+    runUrlScan(msg.url, 'picker', sender?.tab?.id ?? null);
+    return false;
+  }
+
+  if (msg?.type === 'PICKER_CANCELLED') {
+    return false;
+  }
+
   if (msg?.type === 'CLEAR_HISTORY') {
     chrome.storage.session.set({ history: [] }).then(() => {
       chrome.runtime.sendMessage({ type: 'SCAN_UPDATED', history: [] }).catch(() => {});

@@ -4,6 +4,7 @@ Extensão de **OSINT (Open Source Intelligence)** para extração local de metad
 
 ## Recursos Principais
 
+- **Seletor Visual (Picker)**: botão "Selecionar na Página" no painel ativa um modo em que o ponteiro destaca a imagem/vídeo sob o mouse (inclusive sob elementos sobrepostos, como no X/Twitter, e imagens de fundo CSS); clique extrai, Esc ou botão direito cancela.
 - **Menu de Contexto (Botão Direito)**:
   - **Em imagens/vídeos/áudios**: extrai EXIF, GPS, IPTC, XMP, comentários, tags ID3/QuickTime e thumbnails embutidas.
   - **Em links**: baixa e analisa arquivos linkados (`.pdf`, `.docx`, `.xlsx`, `.pptx`, `.jpg`, `.png`, `.tiff`, `.webp`, `.svg`, `.mp3`, `.mp4`, etc.).
